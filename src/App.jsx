@@ -17,8 +17,9 @@ function clampScore(x) {
   return Math.max(0, Math.min(100, x));
 }
 
-// Baseline calibration offset so the baseline IGS aligns with 37.0 instead of ~39.7
-const BASELINE_IGS_OFFSET = -2.7;
+// Global calibration offset so ALL IGS values (baseline + scenarios)
+// are shifted to the benchmark scale (~37 baseline instead of ~39.7).
+const IGS_OFFSET = -2.7;
 
 // -----------------------------------------------------------------------------
 // Regression-based computation of Place, Economy, Community, and IGS
@@ -73,13 +74,18 @@ function computeScoresFromIndicators({
   const place = clampScore(placeRaw);
   const economy = clampScore(economyRaw);
   const community = clampScore(communityRaw);
-  const igs = (place + economy + community) / 3;
+
+  // Raw IGS from the three pillars
+  const igsRaw = (place + economy + community) / 3;
+
+  // Apply the global calibration, then clamp to 0–100 as well
+  const igsCalibrated = clampScore(igsRaw + IGS_OFFSET);
 
   return {
     place: place.toFixed(1),
     economy: economy.toFixed(1),
     community: community.toFixed(1),
-    igs: igs.toFixed(1),
+    igs: igsCalibrated.toFixed(1),
   };
 }
 
@@ -97,16 +103,7 @@ const BASE_INDICATORS = {
   earlyEd: MEAN_EARLY_ED,
 };
 
-// Raw baseline scores from the regression model
-const BASE_RAW_SCORES = computeScoresFromIndicators(BASE_INDICATORS);
-
-// Apply calibration so baseline IGS is shifted down to ~37
-const BASE_SCORES = {
-  ...BASE_RAW_SCORES,
-  igs: (
-    Number(BASE_RAW_SCORES.igs) + BASELINE_IGS_OFFSET
-  ).toFixed(1),
-};
+const BASE_SCORES = computeScoresFromIndicators(BASE_INDICATORS);
 
 // -----------------------------------------------------------------------------
 // React component
@@ -444,13 +441,9 @@ function App() {
               </li>
               <li>
                 The Inclusive Growth Score is the simple mean of the
-                Place, Economy, and Community scores.
-              </li>
-              <li>
-                The baseline IGS is calibrated to a benchmark value
-                of 37.0 to reflect known conditions; scenario
-                changes are driven by the underlying indicator
-                shifts.
+                Place, Economy, and Community scores, with a
+                calibration applied so scores align to a benchmark
+                baseline of 37.0 for the current conditions.
               </li>
             </ul>
           </div>
