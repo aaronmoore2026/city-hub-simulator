@@ -17,6 +17,9 @@ function clampScore(x) {
   return Math.max(0, Math.min(100, x));
 }
 
+// Baseline calibration offset so the baseline IGS aligns with 37.0 instead of ~39.7
+const BASELINE_IGS_OFFSET = -2.7;
+
 // -----------------------------------------------------------------------------
 // Regression-based computation of Place, Economy, Community, and IGS
 // -----------------------------------------------------------------------------
@@ -37,7 +40,8 @@ function computeScoresFromIndicators({
   // AffordableHousing = 0.08*Place + 0.08 → Place ≈ (Affordable - 0.08) / 0.08
   const placeFromAffordable = (affordableHousing - 0.08) / 0.08;
 
-  const placeRaw = (placeFromRealEstate + placeFromAffordable) / 2;
+  const placeRaw =
+    (placeFromRealEstate + placeFromAffordable) / 2;
 
   // ECONOMY (from new businesses, loans, and commercial diversity)
   // NewBusinesses = 2.58*Economy - 59.9 → Economy ≈ (NewBiz + 59.9) / 2.58
@@ -93,7 +97,16 @@ const BASE_INDICATORS = {
   earlyEd: MEAN_EARLY_ED,
 };
 
-const BASE_SCORES = computeScoresFromIndicators(BASE_INDICATORS);
+// Raw baseline scores from the regression model
+const BASE_RAW_SCORES = computeScoresFromIndicators(BASE_INDICATORS);
+
+// Apply calibration so baseline IGS is shifted down to ~37
+const BASE_SCORES = {
+  ...BASE_RAW_SCORES,
+  igs: (
+    Number(BASE_RAW_SCORES.igs) + BASELINE_IGS_OFFSET
+  ).toFixed(1),
+};
 
 // -----------------------------------------------------------------------------
 // React component
@@ -152,9 +165,9 @@ function App() {
         </h1>
         <p className="page-subtitle">
           Adjust key indicators linked to housing, small business
-          activity, and community conditions to see how they influence
-          Place, Economy, Community, and the overall Inclusive Growth
-          Score.
+          activity, and community conditions to see how they
+          influence Place, Economy, Community, and the overall
+          Inclusive Growth Score.
         </p>
       </section>
 
@@ -194,16 +207,30 @@ function App() {
           <div className="baseline-details">
             <h3>Community Snapshot (Inputs Behind Baseline)</h3>
             <ul>
-              <li>Residential real estate value (index): {MEAN_REAL_ESTATE}</li>
-              <li>Affordable housing (index): {MEAN_AFFORDABLE}</li>
-              <li>New businesses (index): {MEAN_NEW_BUSINESSES}</li>
-              <li>Small business loans (index): {MEAN_SMALL_BIZ_LOANS}</li>
+              <li>
+                Residential real estate value (index):{" "}
+                {MEAN_REAL_ESTATE}
+              </li>
+              <li>
+                Affordable housing (index): {MEAN_AFFORDABLE}
+              </li>
+              <li>
+                New businesses (index): {MEAN_NEW_BUSINESSES}
+              </li>
+              <li>
+                Small business loans (index): {MEAN_SMALL_BIZ_LOANS}
+              </li>
               <li>
                 Commercial diversity (index):{" "}
                 {MEAN_COMMERCIAL_DIVERSITY}
               </li>
-              <li>Personal income growth (index): {MEAN_INCOME_GROWTH}</li>
-              <li>Gini inequality (index): {MEAN_GINI}</li>
+              <li>
+                Personal income growth (index):{" "}
+                {MEAN_INCOME_GROWTH}
+              </li>
+              <li>
+                Gini inequality (index): {MEAN_GINI}
+              </li>
               <li>
                 Early education enrollment (index): {MEAN_EARLY_ED}
               </li>
@@ -258,9 +285,7 @@ function App() {
                 step="0.1"
                 value={affordableHousing}
                 onChange={(e) =>
-                  setAffordableHousing(
-                    Number(e.target.value)
-                  )
+                  setAffordableHousing(Number(e.target.value))
                 }
               />
             </label>
@@ -318,9 +343,7 @@ function App() {
                 step="0.5"
                 value={commercialDiversity}
                 onChange={(e) =>
-                  setCommercialDiversity(
-                    Number(e.target.value)
-                  )
+                  setCommercialDiversity(Number(e.target.value))
                 }
               />
             </label>
@@ -424,9 +447,10 @@ function App() {
                 Place, Economy, and Community scores.
               </li>
               <li>
-                This model is designed to be transparent and
-                explainable rather than predictive; it is a planning
-                and communication tool.
+                The baseline IGS is calibrated to a benchmark value
+                of 37.0 to reflect known conditions; scenario
+                changes are driven by the underlying indicator
+                shifts.
               </li>
             </ul>
           </div>
